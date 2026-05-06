@@ -1,21 +1,17 @@
-import { supabase } from "@/lib/supabase";
+import { getDb } from "@/lib/db";
 
 export async function GET() {
   try {
-    const { data, error } = await supabase
-      .from("daily_logs")
-      .select("*")
-      .order("date", { ascending: false })
-      .limit(365);
+    const sql = getDb();
+    const rows = await sql`
+      SELECT * FROM daily_logs ORDER BY date DESC LIMIT 365
+    `;
 
-    if (error) throw error;
-
-    // Convert array to { 'YYYY-MM-DD': {...} } shape the UI expects
     const logs = {};
-    (data || []).forEach((row) => {
+    rows.forEach((row) => {
       logs[row.date] = {
-        weight: row.weight,
-        bf: row.bf,
+        weight: row.weight ? parseFloat(row.weight) : null,
+        bf: row.bf ? parseFloat(row.bf) : null,
         food: row.food || [],
         run: row.run,
         lift: row.lift,
@@ -38,29 +34,46 @@ export async function POST(req) {
       return Response.json({ error: "date + patch required" }, { status: 400 });
     }
 
-    // Upsert: fetch existing, merge, write back
-    const { data: existing } = await supabase
-      .from("daily_logs")
-      .select("*")
-      .eq("date", date)
-      .maybeSingle();
+    const sql = getDb();
+
+    const existing = await sql`
+      SELECT * FROM daily_logs WHERE date = ${date} LIMIT 1
+    `;
+    const row = existing[0] || null;
 
     const merged = {
-      date,
-      weight: patch.weight !== undefined ? patch.weight : existing?.weight,
-      bf: patch.bf !== undefined ? patch.bf : existing?.bf,
-      food: patch.food !== undefined ? patch.food : existing?.food || [],
-      run: patch.run !== undefined ? patch.run : existing?.run,
-      lift: patch.lift !== undefined ? patch.lift : existing?.lift,
-      rested: patch.rested !== undefined ? patch.rested : existing?.rested,
-      notes: patch.notes !== undefined ? patch.notes : existing?.notes,
+      weight: patch.weight !== undefined ? patch.weight : row?.weight,
+      bf: patch.bf !== undefined ? patch.bf : row?.bf,
+      food: patch.food !== undefined ? patch.food : row?.food || [],
+      run: patch.run !== undefined ? patch.run : row?.run,
+      lift: patch.lift !== undefined ? patch.lift : row?.lift,
+      rested: patch.rested !== undefined ? patch.rested : row?.rested,
+      notes: patch.notes !== undefined ? patch.notes : row?.notes,
     };
 
-    const { error } = await supabase
-      .from("daily_logs")
-      .upsert(merged, { onConflict: "date" });
+    await sql`
+      INSERT INTO daily_logs (date, weight, bf, food, run, lift, rested, notes)
+      VALUES (
+        ${date},
+        ${merged.weight},
+        ${merged.bf},
+        ${JSON.stringify(merged.food)},
+        ${merged.run ? JSON.stringify(merged.run) : null},
+        ${merged.lift ? JSON.stringify(merged.lift) : null},
+        ${merged.rested || false},
+        ${merged.notes}
+      )
+      ON CONFLICT (date) DO UPDATE SET
+        weight = EXCLUDED.weight,
+        bf = EXCLUDED.bf,
+        food = EXCLUDED.food,
+        run = EXCLUDED.run,
+        lift = EXCLUDED.lift,
+        rested = EXCLUDED.rested,
+        notes = EXCLUDED.notes,
+        updated_at = now()
+    `;
 
-    if (error) throw error;
     return Response.json({ ok: true });
   } catch (e) {
     console.error("POST logs error:", e);
