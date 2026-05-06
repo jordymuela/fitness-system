@@ -1,0 +1,16 @@
+{
+  "name": "Fitness System",
+  "short_name": "Fitness",
+  "description": "Body recomp + sub-5:00 pace tracker",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0c0a09",
+  "theme_color": "#0c0a09",
+  "icons": [
+    {
+      "src": "/icon.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
