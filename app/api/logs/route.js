@@ -17,6 +17,13 @@ export async function GET() {
         lift: row.lift,
         rested: row.rested,
         notes: row.notes,
+        dayType: row.day_type || "rest",
+        intake: row.intake,
+        targets: row.targets,
+        training: row.training,
+        inRunFuel: row.in_run_fuel || [],
+        subjective: row.subjective,
+        weightSyncedAt: row.weight_synced_at,
       };
     });
 
@@ -49,10 +56,17 @@ export async function POST(req) {
       lift: patch.lift !== undefined ? patch.lift : row?.lift,
       rested: patch.rested !== undefined ? patch.rested : row?.rested,
       notes: patch.notes !== undefined ? patch.notes : row?.notes,
+      day_type: patch.dayType !== undefined ? patch.dayType : row?.day_type || "rest",
+      intake: patch.intake !== undefined ? patch.intake : row?.intake,
+      targets: patch.targets !== undefined ? patch.targets : row?.targets,
+      training: patch.training !== undefined ? patch.training : row?.training,
+      in_run_fuel: patch.inRunFuel !== undefined ? patch.inRunFuel : row?.in_run_fuel,
+      subjective: patch.subjective !== undefined ? patch.subjective : row?.subjective,
+      weight_synced_at: patch.weightSyncedAt !== undefined ? patch.weightSyncedAt : row?.weight_synced_at,
     };
 
     await sql`
-      INSERT INTO daily_logs (date, weight, bf, food, run, lift, rested, notes)
+      INSERT INTO daily_logs (date, weight, bf, food, run, lift, rested, notes, day_type, intake, targets, training, in_run_fuel, subjective, weight_synced_at)
       VALUES (
         ${date},
         ${merged.weight},
@@ -61,7 +75,14 @@ export async function POST(req) {
         ${merged.run ? JSON.stringify(merged.run) : null},
         ${merged.lift ? JSON.stringify(merged.lift) : null},
         ${merged.rested || false},
-        ${merged.notes}
+        ${merged.notes},
+        ${merged.day_type},
+        ${merged.intake ? JSON.stringify(merged.intake) : null},
+        ${merged.targets ? JSON.stringify(merged.targets) : null},
+        ${merged.training ? JSON.stringify(merged.training) : null},
+        ${merged.in_run_fuel ? JSON.stringify(merged.in_run_fuel) : null},
+        ${merged.subjective ? JSON.stringify(merged.subjective) : null},
+        ${merged.weight_synced_at}
       )
       ON CONFLICT (date) DO UPDATE SET
         weight = EXCLUDED.weight,
@@ -71,6 +92,13 @@ export async function POST(req) {
         lift = EXCLUDED.lift,
         rested = EXCLUDED.rested,
         notes = EXCLUDED.notes,
+        day_type = EXCLUDED.day_type,
+        intake = EXCLUDED.intake,
+        targets = EXCLUDED.targets,
+        training = EXCLUDED.training,
+        in_run_fuel = EXCLUDED.in_run_fuel,
+        subjective = EXCLUDED.subjective,
+        weight_synced_at = EXCLUDED.weight_synced_at,
         updated_at = now()
     `;
 
